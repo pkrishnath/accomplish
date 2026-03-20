@@ -430,6 +430,29 @@ Use empty array [] if no skills apply to your task.
     },
   };
 
+  // --- Trading MCP tools ---
+  mcpServers['tradingview-webhook'] = {
+    type: 'local',
+    command: resolveMcpCommand(
+      mcpToolsPath,
+      'tradingview-webhook',
+      'dist/index.mjs',
+      nodeExe,
+    ),
+    enabled: true,
+    environment: {
+      TRADINGVIEW_WEBHOOK_PORT: '9230',
+    },
+    timeout: MCP_TOOL_TIMEOUT_MS,
+  };
+
+  mcpServers['market-data'] = {
+    type: 'local',
+    command: resolveMcpCommand(mcpToolsPath, 'market-data', 'dist/index.mjs', nodeExe),
+    enabled: true,
+    timeout: MCP_TOOL_TIMEOUT_MS,
+  };
+
   // Conditionally register dev-browser-mcp based on browser config
   const browserConfig = options.browser ?? { mode: 'builtin' };
 

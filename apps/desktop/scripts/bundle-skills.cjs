@@ -40,6 +40,8 @@ const SKILLS_FULLY_BUNDLED = [
   'complete-task',
   'request-connector-auth',
   'start-task',
+  'tradingview-webhook',
+  'market-data',
 ];
 
 const bundles = [
@@ -65,6 +67,16 @@ const bundles = [
   },
   {
     name: 'start-task',
+    entry: 'src/index.ts',
+    outfile: 'dist/index.mjs',
+  },
+  {
+    name: 'tradingview-webhook',
+    entry: 'src/index.ts',
+    outfile: 'dist/index.mjs',
+  },
+  {
+    name: 'market-data',
     entry: 'src/index.ts',
     outfile: 'dist/index.mjs',
   },
