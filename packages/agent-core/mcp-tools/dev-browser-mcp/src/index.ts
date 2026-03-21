@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import * as os from 'node:os';
+
 console.error('[dev-browser-mcp] Script starting...');
 console.error('[dev-browser-mcp] Node version:', process.version);
 console.error('[dev-browser-mcp] CWD:', process.cwd());
@@ -406,6 +410,60 @@ async function captureBoundedScreenshot(
     byteLength: lastByteLength,
   };
 }
+
+// --- Screenshot file management (save-to-disk for vision passthrough) ---
+
+const SCREENSHOT_DIR = path.join(os.tmpdir(), 'accomplish-screenshots');
+const SCREENSHOT_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+function ensureScreenshotDir(): void {
+  if (!fs.existsSync(SCREENSHOT_DIR)) {
+    fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
+  }
+}
+
+function saveScreenshotToFile(buffer: Buffer): string {
+  ensureScreenshotDir();
+  const filename = `screenshot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const filePath = path.join(SCREENSHOT_DIR, filename);
+  fs.writeFileSync(filePath, buffer);
+  scheduleScreenshotCleanup(filePath);
+  return filePath;
+}
+
+function scheduleScreenshotCleanup(filePath: string): void {
+  setTimeout(() => {
+    try {
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+        console.error(`[dev-browser-mcp] Cleaned up screenshot: ${filePath}`);
+      }
+    } catch {
+      // intentionally empty — file may already be gone
+    }
+  }, SCREENSHOT_TTL_MS);
+}
+
+function cleanupOldScreenshots(): void {
+  try {
+    if (!fs.existsSync(SCREENSHOT_DIR)) {
+      return;
+    }
+    const now = Date.now();
+    for (const file of fs.readdirSync(SCREENSHOT_DIR)) {
+      const filePath = path.join(SCREENSHOT_DIR, file);
+      const stat = fs.statSync(filePath);
+      if (now - stat.mtimeMs > SCREENSHOT_TTL_MS) {
+        fs.unlinkSync(filePath);
+      }
+    }
+  } catch {
+    // intentionally empty
+  }
+}
+
+// Clean up stale screenshots from previous runs on startup
+cleanupOldScreenshots();
 
 const SNAPSHOT_SCRIPT = `
 (function() {
@@ -2965,6 +3023,7 @@ The page has loaded. Use browser_snapshot() to see the page elements and find in
           }
 
           const base64 = screenshot.buffer.toString('base64');
+          const savedPath = saveScreenshotToFile(screenshot.buffer);
           const fallbackNote =
             requestedFullPage && !screenshot.fullPageUsed
               ? ' Full-page capture was reduced to viewport to stay within size limits.'
@@ -2974,7 +3033,10 @@ The page has loaded. Use browser_snapshot() to see the page elements and find in
             content: [
               {
                 type: 'text',
-                text: `Screenshot captured (${screenshot.byteLength} bytes, JPEG quality ${screenshot.qualityUsed}).${fallbackNote}`,
+                text:
+                  `Screenshot captured (${screenshot.byteLength} bytes, JPEG quality ${screenshot.qualityUsed}).${fallbackNote}\n` +
+                  `Screenshot saved to: ${savedPath}\n` +
+                  `Use this file path to view the screenshot. File auto-deletes after 5 minutes.`,
               },
               {
                 type: 'image',
@@ -3308,6 +3370,7 @@ The page has loaded. Use browser_snapshot() to see the page elements and find in
                     );
                     break;
                   }
+                  const scriptScreenshotPath = saveScreenshotToFile(screenshot.buffer);
                   screenshotData = {
                     type: 'image',
                     mimeType: 'image/jpeg',
@@ -3315,8 +3378,8 @@ The page has loaded. Use browser_snapshot() to see the page elements and find in
                   };
                   results.push(
                     requestedFullPage && !screenshot.fullPageUsed
-                      ? `${stepNum}. Screenshot taken (auto-switched to viewport to stay under ${MAX_SCREENSHOT_BYTES} bytes)`
-                      : `${stepNum}. Screenshot taken (${screenshot.byteLength} bytes)`,
+                      ? `${stepNum}. Screenshot taken (auto-switched to viewport to stay under ${MAX_SCREENSHOT_BYTES} bytes). Saved to: ${scriptScreenshotPath}`
+                      : `${stepNum}. Screenshot taken (${screenshot.byteLength} bytes). Saved to: ${scriptScreenshotPath}`,
                   );
                   break;
                 }

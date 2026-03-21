@@ -307,7 +307,7 @@ export const DEFAULT_PROVIDERS: ProviderConfig[] = [
         provider: 'zai',
         fullId: 'zai/glm-5',
         contextWindow: 128000,
-        supportsVision: false,
+        supportsVision: true,
       },
     ],
   },

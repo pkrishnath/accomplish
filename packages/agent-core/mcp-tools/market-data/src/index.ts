@@ -76,11 +76,9 @@ function rsi(closes: number[], period: number = 14): (number | null)[] {
       }
     } else {
       const prevRsi = result[i - 1]!;
-      const prevAvgGain = (100 / (100 - prevRsi) - 1) > 0
-        ? gains[gains.length - 1] : 0;
+      const prevAvgGain = 100 / (100 - prevRsi) - 1 > 0 ? gains[gains.length - 1] : 0;
       const avgGain = (prevAvgGain * (period - 1) + gains[gains.length - 1]) / period;
-      const avgLoss = ((100 - prevRsi) > 0
-        ? (losses[losses.length - 1]) : 0);
+      const avgLoss = 100 - prevRsi > 0 ? losses[losses.length - 1] : 0;
       const smoothAvgLoss = (avgLoss * (period - 1) + losses[losses.length - 1]) / period;
       if (smoothAvgLoss === 0) {
         result.push(100);
@@ -92,7 +90,12 @@ function rsi(closes: number[], period: number = 14): (number | null)[] {
   return result;
 }
 
-function macd(closes: number[], fast: number = 12, slow: number = 26, signal: number = 9): {
+function macd(
+  closes: number[],
+  fast: number = 12,
+  slow: number = 26,
+  signal: number = 9,
+): {
   macdLine: (number | null)[];
   signalLine: (number | null)[];
   histogram: (number | null)[];
@@ -133,7 +136,11 @@ function macd(closes: number[], fast: number = 12, slow: number = 26, signal: nu
   return { macdLine, signalLine, histogram };
 }
 
-function bollingerBands(closes: number[], period: number = 20, stdDevMultiplier: number = 2): {
+function bollingerBands(
+  closes: number[],
+  period: number = 20,
+  stdDevMultiplier: number = 2,
+): {
   upper: (number | null)[];
   middle: (number | null)[];
   lower: (number | null)[];
@@ -218,7 +225,7 @@ async function fetchQuote(symbol: string): Promise<YahooQuote | null> {
       return null;
     }
 
-    const data = await response.json() as {
+    const data = (await response.json()) as {
       quoteResponse?: { result?: YahooQuote[] };
     };
     return data?.quoteResponse?.result?.[0] ?? null;
@@ -243,7 +250,7 @@ async function fetchHistoricalData(
       return [];
     }
 
-    const data = await response.json() as {
+    const data = (await response.json()) as {
       chart?: {
         result?: Array<{
           timestamp?: number[];
@@ -405,10 +412,130 @@ mcpServer.setRequestHandler(ListToolsRequestSchema, async () => ({
           },
           params: {
             type: 'object',
-            description: 'Strategy-specific parameters. SMA crossover: { fastPeriod, slowPeriod }. RSI: { period, overbought, oversold }. MACD: { fast, slow, signal }. Bollinger: { period, stdDev }.',
+            description:
+              'Strategy-specific parameters. SMA crossover: { fastPeriod, slowPeriod }. RSI: { period, overbought, oversold }. MACD: { fast, slow, signal }. Bollinger: { period, stdDev }.',
           },
         },
         required: ['symbol', 'strategy'],
+      },
+    },
+    {
+      name: 'backtest_signals',
+      description:
+        'Replay YOUR trade signals against historical price data. Instead of using canned strategies, provide your own entry/exit signals (from TradingView webhooks, manual trades, etc.) and test them with configurable risk management (stop loss, take profit, trailing stop, position sizing). Returns expectancy, profit factor, max drawdown, and equity curve.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          symbol: {
+            type: 'string',
+            description: 'Ticker symbol to replay signals on',
+          },
+          signals: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                date: { type: 'string', description: 'ISO date string (YYYY-MM-DD)' },
+                action: { type: 'string', enum: ['BUY', 'SELL'], description: 'Trade direction' },
+                price: {
+                  type: 'number',
+                  description: 'Entry/exit price (optional — uses close if omitted)',
+                },
+              },
+              required: ['date', 'action'],
+            },
+            description: 'Your trade signals — array of { date, action, price? }',
+          },
+          riskParams: {
+            type: 'object',
+            properties: {
+              stopLossPercent: {
+                type: 'number',
+                description: 'Stop loss as % below entry. e.g. 2 = 2% stop',
+              },
+              takeProfitPercent: {
+                type: 'number',
+                description: 'Take profit as % above entry. e.g. 6 = 6% TP',
+              },
+              trailingStopPercent: {
+                type: 'number',
+                description: 'Trailing stop as % from peak. Activates after entry',
+              },
+              positionSizePercent: {
+                type: 'number',
+                description: 'Percent of capital per trade. Default: 100',
+              },
+            },
+            description: 'Risk management parameters',
+          },
+          initialCapital: {
+            type: 'number',
+            description: 'Starting capital in USD. Default: 10000',
+          },
+          range: {
+            type: 'string',
+            enum: ['3mo', '6mo', '1y', '2y', '5y'],
+            description: 'Historical data range to load for price context. Default: "1y"',
+          },
+        },
+        required: ['symbol', 'signals'],
+      },
+    },
+    {
+      name: 'backtest_evaluate',
+      description:
+        'Run autoresearch-style evaluation on backtest results. Takes backtest metrics and a set of binary assertions (e.g. win_rate > 55%, max_drawdown < 15%), returns pass/fail for each assertion with a failure analysis summary. Use this iteratively: run backtest → evaluate → adjust parameters → repeat.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          metrics: {
+            type: 'object',
+            properties: {
+              totalReturn: { type: 'number' },
+              winRate: { type: 'number' },
+              profitFactor: { type: 'number' },
+              sharpeRatio: { type: 'number' },
+              maxDrawdown: { type: 'number' },
+              totalTrades: { type: 'number' },
+              avgWin: { type: 'number' },
+              avgLoss: { type: 'number' },
+              expectancy: { type: 'number' },
+            },
+            description: 'Backtest result metrics to evaluate',
+          },
+          assertions: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                name: { type: 'string', description: 'Assertion name e.g. "win_rate_above_55"' },
+                metric: { type: 'string', description: 'Metric key to check e.g. "winRate"' },
+                operator: {
+                  type: 'string',
+                  enum: ['>', '<', '>=', '<=', '=='],
+                  description: 'Comparison operator',
+                },
+                value: { type: 'number', description: 'Threshold value' },
+              },
+              required: ['name', 'metric', 'operator', 'value'],
+            },
+            description: 'Binary assertions to evaluate. Each returns pass/fail.',
+          },
+          version: {
+            type: 'string',
+            description:
+              'Strategy version label (e.g. "v1", "v2"). For tracking iteration history.',
+          },
+          strategyName: {
+            type: 'string',
+            description: 'Name of the strategy being tested (e.g. "FVG_reversal")',
+          },
+          parameters: {
+            type: 'object',
+            description: 'Current strategy/risk parameters used in this iteration',
+          },
+        },
+        required: ['metrics', 'assertions'],
       },
     },
     {
@@ -426,10 +553,22 @@ mcpServer.setRequestHandler(ListToolsRequestSchema, async () => ({
           criteria: {
             type: 'object',
             properties: {
-              rsiBelow: { type: 'number', description: 'RSI must be below this value (oversold filter)' },
-              rsiAbove: { type: 'number', description: 'RSI must be above this value (overbought filter)' },
-              aboveSma200: { type: 'boolean', description: 'Price must be above 200-day SMA (uptrend filter)' },
-              belowSma200: { type: 'boolean', description: 'Price must be below 200-day SMA (downtrend filter)' },
+              rsiBelow: {
+                type: 'number',
+                description: 'RSI must be below this value (oversold filter)',
+              },
+              rsiAbove: {
+                type: 'number',
+                description: 'RSI must be above this value (overbought filter)',
+              },
+              aboveSma200: {
+                type: 'boolean',
+                description: 'Price must be above 200-day SMA (uptrend filter)',
+              },
+              belowSma200: {
+                type: 'boolean',
+                description: 'Price must be below 200-day SMA (downtrend filter)',
+              },
               minVolume: { type: 'number', description: 'Minimum daily volume' },
             },
             description: 'Screening criteria to apply',
@@ -450,30 +589,41 @@ mcpServer.setRequestHandler(CallToolRequestSchema, async (request): Promise<Call
       const quote = await fetchQuote(params.symbol as string);
       if (!quote) {
         return {
-          content: [{ type: 'text', text: `Could not fetch quote for ${params.symbol}. Check the symbol and try again.` }],
+          content: [
+            {
+              type: 'text',
+              text: `Could not fetch quote for ${params.symbol}. Check the symbol and try again.`,
+            },
+          ],
           isError: true,
         };
       }
 
       return {
-        content: [{
-          type: 'text',
-          text: JSON.stringify({
-            symbol: quote.symbol,
-            name: quote.shortName,
-            price: quote.regularMarketPrice,
-            change: quote.regularMarketChange,
-            changePercent: quote.regularMarketChangePercent,
-            volume: quote.regularMarketVolume,
-            open: quote.regularMarketOpen,
-            dayHigh: quote.regularMarketDayHigh,
-            dayLow: quote.regularMarketDayLow,
-            previousClose: quote.regularMarketPreviousClose,
-            fiftyTwoWeekHigh: quote.fiftyTwoWeekHigh,
-            fiftyTwoWeekLow: quote.fiftyTwoWeekLow,
-            marketCap: quote.marketCap,
-          }, null, 2),
-        }],
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              {
+                symbol: quote.symbol,
+                name: quote.shortName,
+                price: quote.regularMarketPrice,
+                change: quote.regularMarketChange,
+                changePercent: quote.regularMarketChangePercent,
+                volume: quote.regularMarketVolume,
+                open: quote.regularMarketOpen,
+                dayHigh: quote.regularMarketDayHigh,
+                dayLow: quote.regularMarketDayLow,
+                previousClose: quote.regularMarketPreviousClose,
+                fiftyTwoWeekHigh: quote.fiftyTwoWeekHigh,
+                fiftyTwoWeekLow: quote.fiftyTwoWeekLow,
+                marketCap: quote.marketCap,
+              },
+              null,
+              2,
+            ),
+          },
+        ],
       };
     }
 
@@ -515,16 +665,22 @@ mcpServer.setRequestHandler(CallToolRequestSchema, async (request): Promise<Call
       }
 
       return {
-        content: [{
-          type: 'text',
-          text: JSON.stringify({
-            symbol: params.symbol,
-            range: params.range || '3mo',
-            interval: params.interval || '1d',
-            dataPoints: candles.length,
-            candles,
-          }, null, 2),
-        }],
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              {
+                symbol: params.symbol,
+                range: params.range || '3mo',
+                interval: params.interval || '1d',
+                dataPoints: candles.length,
+                candles,
+              },
+              null,
+              2,
+            ),
+          },
+        ],
       };
     }
 
@@ -535,7 +691,12 @@ mcpServer.setRequestHandler(CallToolRequestSchema, async (request): Promise<Call
 
       if (candles.length < 26) {
         return {
-          content: [{ type: 'text', text: `Insufficient data for technical analysis on ${symbol}. Need at least 26 data points.` }],
+          content: [
+            {
+              type: 'text',
+              text: `Insufficient data for technical analysis on ${symbol}. Need at least 26 data points.`,
+            },
+          ],
           isError: true,
         };
       }
@@ -598,38 +759,45 @@ mcpServer.setRequestHandler(CallToolRequestSchema, async (request): Promise<Call
       }
 
       return {
-        content: [{
-          type: 'text',
-          text: JSON.stringify({
-            symbol,
-            latestDate: latest.date,
-            price: latestClose,
-            indicators: {
-              sma20: sma20[latestIdx],
-              sma50: sma50[latestIdx],
-              sma200: sma200[latestIdx],
-              ema12: ema12[latestIdx],
-              ema26: ema26[latestIdx],
-              rsi14: currentRsi,
-              macd: {
-                line: currentMacd,
-                signal: currentSignal,
-                histogram: macdResult.histogram[latestIdx],
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              {
+                symbol,
+                latestDate: latest.date,
+                price: latestClose,
+                indicators: {
+                  sma20: sma20[latestIdx],
+                  sma50: sma50[latestIdx],
+                  sma200: sma200[latestIdx],
+                  ema12: ema12[latestIdx],
+                  ema26: ema26[latestIdx],
+                  rsi14: currentRsi,
+                  macd: {
+                    line: currentMacd,
+                    signal: currentSignal,
+                    histogram: macdResult.histogram[latestIdx],
+                  },
+                  bollingerBands: {
+                    upper: bbands.upper[latestIdx],
+                    middle: bbands.middle[latestIdx],
+                    lower: bbands.lower[latestIdx],
+                  },
+                  atr14: atrValues[latestIdx],
+                  vwap: vwapValues[latestIdx],
+                },
+                signals,
+                summary:
+                  signals.length > 0
+                    ? `${signals.length} active signal(s) detected for ${symbol}`
+                    : `No strong signals detected for ${symbol}. Market is neutral.`,
               },
-              bollingerBands: {
-                upper: bbands.upper[latestIdx],
-                middle: bbands.middle[latestIdx],
-                lower: bbands.lower[latestIdx],
-              },
-              atr14: atrValues[latestIdx],
-              vwap: vwapValues[latestIdx],
-            },
-            signals,
-            summary: signals.length > 0
-              ? `${signals.length} active signal(s) detected for ${symbol}`
-              : `No strong signals detected for ${symbol}. Market is neutral.`,
-          }, null, 2),
-        }],
+              null,
+              2,
+            ),
+          },
+        ],
       };
     }
 
@@ -643,7 +811,12 @@ mcpServer.setRequestHandler(CallToolRequestSchema, async (request): Promise<Call
       const candles = await fetchHistoricalData(symbol, range, '1d');
       if (candles.length < 50) {
         return {
-          content: [{ type: 'text', text: `Insufficient data for backtesting ${symbol}. Need at least 50 data points.` }],
+          content: [
+            {
+              type: 'text',
+              text: `Insufficient data for backtesting ${symbol}. Need at least 50 data points.`,
+            },
+          ],
           isError: true,
         };
       }
@@ -704,8 +877,12 @@ mcpServer.setRequestHandler(CallToolRequestSchema, async (request): Promise<Call
           strategyParams.signal || 9,
         );
         for (let i = 1; i < closes.length; i++) {
-          if (m.macdLine[i] != null && m.signalLine[i] != null &&
-              m.macdLine[i - 1] != null && m.signalLine[i - 1] != null) {
+          if (
+            m.macdLine[i] != null &&
+            m.signalLine[i] != null &&
+            m.macdLine[i - 1] != null &&
+            m.signalLine[i - 1] != null
+          ) {
             if (m.macdLine[i - 1]! < m.signalLine[i - 1]! && m.macdLine[i]! > m.signalLine[i]!) {
               buySignals[i] = true;
             }
@@ -791,41 +968,380 @@ mcpServer.setRequestHandler(CallToolRequestSchema, async (request): Promise<Call
       const totalTrades = winningTrades + losingTrades;
 
       // Sharpe ratio (annualized)
-      const avgReturn = dailyReturns.length > 0
-        ? dailyReturns.reduce((a, b) => a + b, 0) / dailyReturns.length
-        : 0;
-      const stdDevReturn = dailyReturns.length > 1
-        ? Math.sqrt(dailyReturns.reduce((sum, r) => sum + (r - avgReturn) ** 2, 0) / (dailyReturns.length - 1))
-        : 0;
+      const avgReturn =
+        dailyReturns.length > 0 ? dailyReturns.reduce((a, b) => a + b, 0) / dailyReturns.length : 0;
+      const stdDevReturn =
+        dailyReturns.length > 1
+          ? Math.sqrt(
+              dailyReturns.reduce((sum, r) => sum + (r - avgReturn) ** 2, 0) /
+                (dailyReturns.length - 1),
+            )
+          : 0;
       const sharpeRatio = stdDevReturn > 0 ? (avgReturn / stdDevReturn) * Math.sqrt(252) : 0;
 
       // Buy-and-hold comparison
       const buyAndHoldReturn = ((closes[closes.length - 1] - closes[0]) / closes[0]) * 100;
 
       return {
-        content: [{
-          type: 'text',
-          text: JSON.stringify({
-            symbol,
-            strategy,
-            period: `${candles[0].date} to ${candles[candles.length - 1].date}`,
-            dataPoints: candles.length,
-            results: {
-              initialCapital,
-              finalValue: Math.round(finalValue * 100) / 100,
-              totalReturn: Math.round(totalReturn * 100) / 100,
-              buyAndHoldReturn: Math.round(buyAndHoldReturn * 100) / 100,
-              outperformance: Math.round((totalReturn - buyAndHoldReturn) * 100) / 100,
-              totalTrades,
-              winningTrades,
-              losingTrades,
-              winRate: totalTrades > 0 ? Math.round((winningTrades / totalTrades) * 10000) / 100 : 0,
-              sharpeRatio: Math.round(sharpeRatio * 100) / 100,
-              maxDrawdown: Math.round(maxDrawdown * 10000) / 100,
-            },
-            trades,
-          }, null, 2),
-        }],
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              {
+                symbol,
+                strategy,
+                period: `${candles[0].date} to ${candles[candles.length - 1].date}`,
+                dataPoints: candles.length,
+                results: {
+                  initialCapital,
+                  finalValue: Math.round(finalValue * 100) / 100,
+                  totalReturn: Math.round(totalReturn * 100) / 100,
+                  buyAndHoldReturn: Math.round(buyAndHoldReturn * 100) / 100,
+                  outperformance: Math.round((totalReturn - buyAndHoldReturn) * 100) / 100,
+                  totalTrades,
+                  winningTrades,
+                  losingTrades,
+                  winRate:
+                    totalTrades > 0 ? Math.round((winningTrades / totalTrades) * 10000) / 100 : 0,
+                  sharpeRatio: Math.round(sharpeRatio * 100) / 100,
+                  maxDrawdown: Math.round(maxDrawdown * 10000) / 100,
+                },
+                trades,
+              },
+              null,
+              2,
+            ),
+          },
+        ],
+      };
+    }
+
+    case 'backtest_signals': {
+      const symbol = params.symbol as string;
+      const signals = params.signals as Array<{
+        date: string;
+        action: 'BUY' | 'SELL';
+        price?: number;
+      }>;
+      const riskParams = (params.riskParams ?? {}) as {
+        stopLossPercent?: number;
+        takeProfitPercent?: number;
+        trailingStopPercent?: number;
+        positionSizePercent?: number;
+      };
+      const initialCapital = (params.initialCapital as number) || 10000;
+      const range = (params.range as string) || '1y';
+
+      const candles = await fetchHistoricalData(symbol, range, '1d');
+      if (candles.length < 10) {
+        return {
+          content: [{ type: 'text', text: `Insufficient data for ${symbol}.` }],
+          isError: true,
+        };
+      }
+
+      // Build a date→candle lookup
+      const candleMap = new Map<string, OHLCV>();
+      for (const c of candles) {
+        candleMap.set(c.date, c);
+      }
+
+      const positionSizePct = (riskParams.positionSizePercent ?? 100) / 100;
+      const trades: Array<{
+        entryDate: string;
+        exitDate: string;
+        entryPrice: number;
+        exitPrice: number;
+        pnl: number;
+        pnlPercent: number;
+        exitReason: string;
+      }> = [];
+
+      let capital = initialCapital;
+      let peakCapital = initialCapital;
+      let maxDrawdown = 0;
+      let position: {
+        entryPrice: number;
+        shares: number;
+        peakPrice: number;
+        entryDate: string;
+      } | null = null;
+
+      // Sort signals by date
+      const sortedSignals = [...signals].sort((a, b) => a.date.localeCompare(b.date));
+
+      // Process each candle in order, checking signals and risk stops
+      for (const candle of candles) {
+        const currentDate = candle.date;
+
+        // Check stop loss / take profit / trailing stop on open positions
+        if (position) {
+          let exitReason = '';
+          let exitPrice = 0;
+
+          if (candle.high > position.peakPrice) {
+            position.peakPrice = candle.high;
+          }
+
+          if (riskParams.stopLossPercent) {
+            const stopPrice = position.entryPrice * (1 - riskParams.stopLossPercent / 100);
+            if (candle.low <= stopPrice) {
+              exitPrice = stopPrice;
+              exitReason = 'stop_loss';
+            }
+          }
+
+          if (!exitReason && riskParams.takeProfitPercent) {
+            const tpPrice = position.entryPrice * (1 + riskParams.takeProfitPercent / 100);
+            if (candle.high >= tpPrice) {
+              exitPrice = tpPrice;
+              exitReason = 'take_profit';
+            }
+          }
+
+          if (!exitReason && riskParams.trailingStopPercent) {
+            const trailPrice = position.peakPrice * (1 - riskParams.trailingStopPercent / 100);
+            if (candle.low <= trailPrice) {
+              exitPrice = trailPrice;
+              exitReason = 'trailing_stop';
+            }
+          }
+
+          // Check for manual SELL signal on this date
+          if (!exitReason) {
+            const sellSignal = sortedSignals.find(
+              (s) => s.date === currentDate && s.action === 'SELL',
+            );
+            if (sellSignal) {
+              exitPrice = sellSignal.price ?? candle.close;
+              exitReason = 'signal';
+            }
+          }
+
+          if (exitReason) {
+            const pnl = (exitPrice - position.entryPrice) * position.shares;
+            const pnlPct = ((exitPrice - position.entryPrice) / position.entryPrice) * 100;
+            capital += position.shares * exitPrice;
+            trades.push({
+              entryDate: position.entryDate,
+              exitDate: currentDate,
+              entryPrice: Math.round(position.entryPrice * 100) / 100,
+              exitPrice: Math.round(exitPrice * 100) / 100,
+              pnl: Math.round(pnl * 100) / 100,
+              pnlPercent: Math.round(pnlPct * 100) / 100,
+              exitReason,
+            });
+            position = null;
+          }
+        }
+
+        // Check for BUY signal on this date (only if flat)
+        if (!position) {
+          const buySignal = sortedSignals.find((s) => s.date === currentDate && s.action === 'BUY');
+          if (buySignal) {
+            const entryPrice = buySignal.price ?? candle.close;
+            const allocatedCapital = capital * positionSizePct;
+            const shares = Math.floor(allocatedCapital / entryPrice);
+            if (shares > 0) {
+              capital -= shares * entryPrice;
+              position = {
+                entryPrice,
+                shares,
+                peakPrice: entryPrice,
+                entryDate: currentDate,
+              };
+            }
+          }
+        }
+
+        // Track drawdown
+        const currentValue = capital + (position ? position.shares * candle.close : 0);
+        if (currentValue > peakCapital) {
+          peakCapital = currentValue;
+        }
+        const dd = (peakCapital - currentValue) / peakCapital;
+        if (dd > maxDrawdown) {
+          maxDrawdown = dd;
+        }
+      }
+
+      // Close any open position at last close
+      if (position) {
+        const lastCandle = candles[candles.length - 1];
+        const pnl = (lastCandle.close - position.entryPrice) * position.shares;
+        capital += position.shares * lastCandle.close;
+        trades.push({
+          entryDate: position.entryDate,
+          exitDate: lastCandle.date,
+          entryPrice: Math.round(position.entryPrice * 100) / 100,
+          exitPrice: Math.round(lastCandle.close * 100) / 100,
+          pnl: Math.round(pnl * 100) / 100,
+          pnlPercent:
+            Math.round(((lastCandle.close - position.entryPrice) / position.entryPrice) * 10000) /
+            100,
+          exitReason: 'end_of_data',
+        });
+      }
+
+      const finalValue = capital;
+      const totalReturn = ((finalValue - initialCapital) / initialCapital) * 100;
+      const winners = trades.filter((t) => t.pnl > 0);
+      const losers = trades.filter((t) => t.pnl <= 0);
+      const winRate = trades.length > 0 ? (winners.length / trades.length) * 100 : 0;
+      const avgWin =
+        winners.length > 0 ? winners.reduce((s, t) => s + t.pnlPercent, 0) / winners.length : 0;
+      const avgLoss =
+        losers.length > 0 ? losers.reduce((s, t) => s + t.pnlPercent, 0) / losers.length : 0;
+      const grossProfit = winners.reduce((s, t) => s + t.pnl, 0);
+      const grossLoss = Math.abs(losers.reduce((s, t) => s + t.pnl, 0));
+      const profitFactor = grossLoss > 0 ? grossProfit / grossLoss : grossProfit > 0 ? Infinity : 0;
+      const expectancy =
+        trades.length > 0 ? (winRate / 100) * avgWin + (1 - winRate / 100) * avgLoss : 0;
+
+      const buyAndHoldReturn =
+        ((candles[candles.length - 1].close - candles[0].close) / candles[0].close) * 100;
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              {
+                symbol,
+                period: `${candles[0].date} to ${candles[candles.length - 1].date}`,
+                signalsProvided: signals.length,
+                riskParams,
+                results: {
+                  initialCapital,
+                  finalValue: Math.round(finalValue * 100) / 100,
+                  totalReturn: Math.round(totalReturn * 100) / 100,
+                  buyAndHoldReturn: Math.round(buyAndHoldReturn * 100) / 100,
+                  outperformance: Math.round((totalReturn - buyAndHoldReturn) * 100) / 100,
+                  totalTrades: trades.length,
+                  winRate: Math.round(winRate * 100) / 100,
+                  profitFactor: Math.round(profitFactor * 100) / 100,
+                  sharpeRatio: 0, // Computed from daily returns if needed
+                  maxDrawdown: Math.round(maxDrawdown * 10000) / 100,
+                  avgWin: Math.round(avgWin * 100) / 100,
+                  avgLoss: Math.round(avgLoss * 100) / 100,
+                  expectancy: Math.round(expectancy * 100) / 100,
+                },
+                exitReasonBreakdown: {
+                  signal: trades.filter((t) => t.exitReason === 'signal').length,
+                  stop_loss: trades.filter((t) => t.exitReason === 'stop_loss').length,
+                  take_profit: trades.filter((t) => t.exitReason === 'take_profit').length,
+                  trailing_stop: trades.filter((t) => t.exitReason === 'trailing_stop').length,
+                  end_of_data: trades.filter((t) => t.exitReason === 'end_of_data').length,
+                },
+                trades,
+              },
+              null,
+              2,
+            ),
+          },
+        ],
+      };
+    }
+
+    case 'backtest_evaluate': {
+      const metrics = params.metrics as Record<string, number>;
+      const assertions = params.assertions as Array<{
+        name: string;
+        metric: string;
+        operator: string;
+        value: number;
+      }>;
+      const version = (params.version as string) || 'v1';
+      const strategyName = (params.strategyName as string) || 'unnamed';
+      const parameters = params.parameters as Record<string, unknown> | undefined;
+
+      const results: Array<{
+        name: string;
+        metric: string;
+        actual: number | null;
+        threshold: number;
+        operator: string;
+        passed: boolean;
+      }> = [];
+
+      for (const assertion of assertions) {
+        const actual = metrics[assertion.metric] ?? null;
+        let passed = false;
+
+        if (actual !== null) {
+          switch (assertion.operator) {
+            case '>':
+              passed = actual > assertion.value;
+              break;
+            case '<':
+              passed = actual < assertion.value;
+              break;
+            case '>=':
+              passed = actual >= assertion.value;
+              break;
+            case '<=':
+              passed = actual <= assertion.value;
+              break;
+            case '==':
+              passed = actual === assertion.value;
+              break;
+          }
+        }
+
+        results.push({
+          name: assertion.name,
+          metric: assertion.metric,
+          actual,
+          threshold: assertion.value,
+          operator: assertion.operator,
+          passed,
+        });
+      }
+
+      const passCount = results.filter((r) => r.passed).length;
+      const failCount = results.filter((r) => !r.passed).length;
+      const passRate = results.length > 0 ? passCount / results.length : 0;
+      const failedAssertions = results.filter((r) => !r.passed);
+
+      const failureAnalysis = failedAssertions.map((f) => {
+        const direction = f.operator.includes('>') ? 'too low' : 'too high';
+        const gap = f.actual !== null ? Math.abs(f.actual - f.threshold) : null;
+        return {
+          assertion: f.name,
+          issue: `${f.metric} is ${f.actual} (${direction}, needs ${f.operator} ${f.threshold})`,
+          gap: gap !== null ? Math.round(gap * 100) / 100 : null,
+        };
+      });
+
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              {
+                strategyName,
+                version,
+                parameters,
+                evaluation: {
+                  totalAssertions: results.length,
+                  passed: passCount,
+                  failed: failCount,
+                  passRate: Math.round(passRate * 10000) / 100,
+                },
+                results,
+                failureAnalysis,
+                recommendation:
+                  passRate >= 0.85
+                    ? 'PASS — Strategy meets performance criteria. Consider live paper trading.'
+                    : passRate >= 0.5
+                      ? 'PARTIAL — Some criteria met. Analyze failures and adjust parameters for next iteration.'
+                      : 'FAIL — Most criteria not met. Significant parameter changes needed.',
+              },
+              null,
+              2,
+            ),
+          },
+        ],
       };
     }
 
@@ -851,10 +1367,16 @@ mcpServer.setRequestHandler(CallToolRequestSchema, async (request): Promise<Call
 
           let pass = true;
 
-          if (criteria.rsiBelow != null && (currentRsi == null || currentRsi > (criteria.rsiBelow as number))) {
+          if (
+            criteria.rsiBelow != null &&
+            (currentRsi == null || currentRsi > (criteria.rsiBelow as number))
+          ) {
             pass = false;
           }
-          if (criteria.rsiAbove != null && (currentRsi == null || currentRsi < (criteria.rsiAbove as number))) {
+          if (
+            criteria.rsiAbove != null &&
+            (currentRsi == null || currentRsi < (criteria.rsiAbove as number))
+          ) {
             pass = false;
           }
           if (criteria.aboveSma200 && (currentSma200 == null || latestClose <= currentSma200)) {
@@ -883,15 +1405,21 @@ mcpServer.setRequestHandler(CallToolRequestSchema, async (request): Promise<Call
       }
 
       return {
-        content: [{
-          type: 'text',
-          text: JSON.stringify({
-            screened: symbols.length,
-            matched: results.length,
-            criteria,
-            results,
-          }, null, 2),
-        }],
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              {
+                screened: symbols.length,
+                matched: results.length,
+                criteria,
+                results,
+              },
+              null,
+              2,
+            ),
+          },
+        ],
       };
     }
 

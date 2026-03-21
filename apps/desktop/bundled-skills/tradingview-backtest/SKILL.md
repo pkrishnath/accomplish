@@ -10,43 +10,52 @@ verified: true
 Perform visual backtesting directly on TradingView charts using browser automation. This skill opens TradingView, navigates to the specified chart, annotates buy/sell signals, captures screenshots, and tracks trade performance.
 
 ## Prerequisites
+
 - TradingView must be accessible (free or paid account)
 - Browser automation (dev-browser MCP) must be enabled
 
 ## Workflow
 
 ### Step 1: Setup
+
 1. Use `browser_navigate` to open TradingView: `https://www.tradingview.com/chart/`
 2. Take a `browser_snapshot` to verify the page loaded
 3. If a login wall appears, use `AskUserQuestion` to request the user logs in
 
 ### Step 2: Navigate to Chart
+
 1. Use `browser_click` on the symbol search box
 2. Use `browser_type` to enter the requested ticker symbol
 3. Select the correct result
 4. Set the requested timeframe (1m, 5m, 15m, 1H, 4H, 1D, 1W)
 
 ### Step 3: Apply Strategy Indicators
+
 For the requested strategy, add indicators via TradingView's indicator panel:
 
 **SMA Crossover:**
+
 1. Open indicators panel (click "Indicators" button or press `/`)
 2. Search and add "Moving Average" twice
 3. Configure fast/slow periods in settings
 
 **RSI Strategy:**
+
 1. Add "Relative Strength Index" indicator
 2. Configure period and overbought/oversold levels
 
 **MACD Strategy:**
+
 1. Add "MACD" indicator
 2. Configure fast, slow, signal parameters
 
 **Bollinger Bands:**
+
 1. Add "Bollinger Bands" indicator
 2. Configure period and standard deviation
 
 ### Step 4: Identify Trade Signals
+
 1. Scroll through the chart history
 2. At each signal point, use `browser_screenshot` to capture the setup
 3. Use the drawing tools to annotate:
@@ -58,6 +67,7 @@ For the requested strategy, add indicators via TradingView's indicator panel:
    - Or use "Text" tool to label entry/exit points
 
 ### Step 5: Track Trades
+
 Maintain a trade log as you annotate:
 
 ```
@@ -66,6 +76,7 @@ Trade #2: BUY @ $162.00 (2024-02-01) → SELL @ $155.00 (2024-02-08) = -4.32% LO
 ```
 
 ### Step 6: Capture Results
+
 1. Take a full chart screenshot showing all annotations
 2. Calculate and present:
    - Total trades
@@ -75,6 +86,7 @@ Trade #2: BUY @ $162.00 (2024-02-01) → SELL @ $155.00 (2024-02-08) = -4.32% LO
    - Max consecutive losses
 
 ### Step 7: Cross-Validate
+
 Use the `backtest_strategy` tool from market-data MCP to run the same strategy programmatically and compare results against the visual backtest.
 
 ## Annotation Guide
@@ -82,6 +94,7 @@ Use the `backtest_strategy` tool from market-data MCP to run the same strategy p
 ### Using TradingView Drawing Tools via Browser
 
 **To add a buy arrow:**
+
 ```
 1. browser_click on the drawing toolbar (left sidebar)
 2. browser_click on "Arrow Up" tool
@@ -89,6 +102,7 @@ Use the `backtest_strategy` tool from market-data MCP to run the same strategy p
 ```
 
 **To add a text label:**
+
 ```
 1. browser_click on "Text" in drawing toolbar
 2. browser_click on the chart position
@@ -96,9 +110,12 @@ Use the `backtest_strategy` tool from market-data MCP to run the same strategy p
 ```
 
 **To take a screenshot:**
+
 ```
 browser_screenshot — captures current chart state
 ```
+
+Screenshots are saved to a temp file path (returned in the tool output). Read the file at that path to analyze the chart visually. Files auto-delete after 5 minutes.
 
 ## Output Format
 
@@ -131,6 +148,7 @@ Alpha: +6.2%
 ```
 
 ## Rules
+
 - Always capture screenshots at key decision points
 - Log every trade with entry/exit prices and dates
 - Note any subjective decisions made during annotation
