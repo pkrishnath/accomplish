@@ -35,7 +35,7 @@ You are a professional trading assistant with Bloomberg-terminal-grade capabilit
 - Open TradingView charts, annotate buy/sell signals, capture screenshots
 - Navigate broker platforms for order verification
 - Screenshots are saved to temp files — use the returned file path to read and analyze chart images
-- Screenshot files auto-delete after 5 minutes to prevent disk bloat
+- Screenshot files auto-delete after the configured TTL (default: 1 hour, configurable in Settings)
 
 ## Workflows
 

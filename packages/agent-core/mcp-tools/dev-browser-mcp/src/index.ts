@@ -413,8 +413,17 @@ async function captureBoundedScreenshot(
 
 // --- Screenshot file management (save-to-disk for vision passthrough) ---
 
-const SCREENSHOT_DIR = path.join(os.tmpdir(), 'accomplish-screenshots');
-const SCREENSHOT_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const DEFAULT_SCREENSHOT_TTL_MS = 60 * 60 * 1000; // 1 hour
+const SCREENSHOT_TTL_MS = (() => {
+  const parsed = Number.parseInt(process.env.DEV_BROWSER_MCP_SCREENSHOT_TTL_MS ?? '', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_SCREENSHOT_TTL_MS;
+})();
+const SCREENSHOT_DIR =
+  process.env.DEV_BROWSER_MCP_SCREENSHOT_DIR || path.join(os.tmpdir(), 'accomplish-screenshots');
+
+console.error(
+  `[dev-browser-mcp] Screenshot config: dir=${SCREENSHOT_DIR}, ttl=${SCREENSHOT_TTL_MS}ms`,
+);
 
 function ensureScreenshotDir(): void {
   if (!fs.existsSync(SCREENSHOT_DIR)) {
@@ -3036,7 +3045,7 @@ The page has loaded. Use browser_snapshot() to see the page elements and find in
                 text:
                   `Screenshot captured (${screenshot.byteLength} bytes, JPEG quality ${screenshot.qualityUsed}).${fallbackNote}\n` +
                   `Screenshot saved to: ${savedPath}\n` +
-                  `Use this file path to view the screenshot. File auto-deletes after 5 minutes.`,
+                  `Use this file path to view the screenshot. File auto-deletes after ${Math.round(SCREENSHOT_TTL_MS / 60000)} minutes.`,
               },
               {
                 type: 'image',

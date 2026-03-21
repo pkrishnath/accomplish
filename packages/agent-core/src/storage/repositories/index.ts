@@ -19,7 +19,10 @@ export {
   setTheme,
   getAppSettings,
   clearAppSettings,
+  getScreenshotConfig,
+  setScreenshotConfig,
   type AppSettings,
+  type ScreenshotConfig,
 } from './appSettings.js';
 
 export {

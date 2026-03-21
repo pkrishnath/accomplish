@@ -15,6 +15,7 @@ import { WorkspacesPanel } from '@/components/settings/WorkspacesPanel';
 import { AboutTab } from '@/components/settings/AboutTab';
 import { DebugSection } from '@/components/settings/DebugSection';
 import { SandboxSection } from '@/components/settings/SandboxSection';
+import { ScreenshotSection } from '@/components/settings/ScreenshotSection';
 import { ConnectorsPanel } from '@/components/settings/connectors';
 import { Key, Lightning, Microphone, Info, Plugs, FolderSimple } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
@@ -427,6 +428,9 @@ export function SettingsDialog({
 
                   {/* Sandbox Toggle - always visible in providers tab */}
                   <SandboxSection visible={!!selectedProvider} />
+
+                  {/* Screenshot Settings - always visible in providers tab */}
+                  <ScreenshotSection visible={!!selectedProvider} />
                 </div>
               )}
 

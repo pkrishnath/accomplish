@@ -115,7 +115,7 @@ Use the `backtest_strategy` tool from market-data MCP to run the same strategy p
 browser_screenshot — captures current chart state
 ```
 
-Screenshots are saved to a temp file path (returned in the tool output). Read the file at that path to analyze the chart visually. Files auto-delete after 5 minutes.
+Screenshots are saved to a temp file path (returned in the tool output). Read the file at that path to analyze the chart visually. Files auto-delete after the configured TTL (default: 1 hour, configurable in Settings).
 
 ## Output Format
 

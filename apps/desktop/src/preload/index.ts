@@ -509,6 +509,12 @@ const accomplishAPI = {
     networkPolicy?: { allowOutbound: boolean; allowedHosts?: string[] };
   }): Promise<void> => ipcRenderer.invoke('sandbox:set-config', config),
 
+  // Screenshot Config
+  getScreenshotConfig: (): Promise<{ ttlMinutes: number; savePath: string }> =>
+    ipcRenderer.invoke('screenshot:get-config'),
+  setScreenshotConfig: (config: { ttlMinutes: number; savePath: string }): Promise<void> =>
+    ipcRenderer.invoke('screenshot:set-config', config),
+
   // MCP Connectors
   getConnectors: (): Promise<McpConnector[]> => ipcRenderer.invoke('connectors:list'),
   addConnector: (name: string, url: string): Promise<McpConnector> =>

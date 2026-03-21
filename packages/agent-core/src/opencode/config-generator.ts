@@ -16,6 +16,10 @@ export interface BrowserConfig {
   cdpHeaders?: Record<string, string>;
   /** For 'builtin': run headless */
   headless?: boolean;
+  /** Screenshot auto-delete TTL in minutes. Default: 60 */
+  screenshotTtlMinutes?: number;
+  /** Custom screenshot save directory. Empty/undefined = system temp */
+  screenshotSavePath?: string;
 }
 
 export interface ConfigGeneratorOptions {
@@ -433,12 +437,7 @@ Use empty array [] if no skills apply to your task.
   // --- Trading MCP tools ---
   mcpServers['tradingview-webhook'] = {
     type: 'local',
-    command: resolveMcpCommand(
-      mcpToolsPath,
-      'tradingview-webhook',
-      'dist/index.mjs',
-      nodeExe,
-    ),
+    command: resolveMcpCommand(mcpToolsPath, 'tradingview-webhook', 'dist/index.mjs', nodeExe),
     enabled: true,
     environment: {
       TRADINGVIEW_WEBHOOK_PORT: '9230',
@@ -470,6 +469,15 @@ Use empty array [] if no skills apply to your task.
           }
         }
       }
+    }
+
+    if (browserConfig.screenshotTtlMinutes != null && browserConfig.screenshotTtlMinutes > 0) {
+      browserEnv.DEV_BROWSER_MCP_SCREENSHOT_TTL_MS = String(
+        browserConfig.screenshotTtlMinutes * 60 * 1000,
+      );
+    }
+    if (browserConfig.screenshotSavePath) {
+      browserEnv.DEV_BROWSER_MCP_SCREENSHOT_DIR = browserConfig.screenshotSavePath;
     }
 
     mcpServers['dev-browser-mcp'] = {

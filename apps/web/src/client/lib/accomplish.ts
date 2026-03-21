@@ -448,6 +448,10 @@ interface AccomplishAPI {
     networkPolicy?: { allowOutbound: boolean; allowedHosts?: string[] };
   }): Promise<void>;
 
+  // Screenshot Config
+  getScreenshotConfig(): Promise<{ ttlMinutes: number; savePath: string }>;
+  setScreenshotConfig(config: { ttlMinutes: number; savePath: string }): Promise<void>;
+
   // MCP Connectors
   getConnectors(): Promise<McpConnector[]>;
   addConnector(name: string, url: string): Promise<McpConnector>;

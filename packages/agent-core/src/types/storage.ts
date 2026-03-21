@@ -14,6 +14,7 @@ import type {
 } from '../common/types/providerSettings.js';
 import type { McpConnector, ConnectorStatus, OAuthTokens } from '../common/types/connector.js';
 import type { SandboxConfig } from '../common/types/sandbox.js';
+import type { ScreenshotConfig } from '../storage/repositories/appSettings.js';
 
 /** Options for creating a Storage instance */
 export interface StorageOptions {
@@ -150,6 +151,10 @@ export interface AppSettingsAPI {
   getSandboxConfig(): SandboxConfig;
   /** Set the sandbox configuration */
   setSandboxConfig(config: SandboxConfig): void;
+  /** Get the screenshot configuration (TTL, save path) */
+  getScreenshotConfig(): ScreenshotConfig;
+  /** Set the screenshot configuration */
+  setScreenshotConfig(config: ScreenshotConfig): void;
 }
 
 /** API for managing AI provider configurations */
@@ -272,4 +277,5 @@ export type {
   McpConnector,
   ConnectorStatus,
   OAuthTokens,
+  ScreenshotConfig,
 };

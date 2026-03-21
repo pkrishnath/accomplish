@@ -49,7 +49,10 @@ export {
   setTheme,
   getAppSettings,
   clearAppSettings,
+  getScreenshotConfig,
+  setScreenshotConfig,
   type AppSettings,
+  type ScreenshotConfig,
 } from './repositories/index.js';
 
 export {

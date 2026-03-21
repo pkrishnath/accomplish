@@ -132,6 +132,18 @@ export async function generateOpenCodeConfig(azureFoundryToken?: string): Promis
     });
   }
 
+  // Read screenshot config to pass to browser MCP
+  const screenshotConfig = storage.getScreenshotConfig();
+  const browserConfig = {
+    mode: 'builtin' as const,
+    ...(screenshotConfig.ttlMinutes > 0 && {
+      screenshotTtlMinutes: screenshotConfig.ttlMinutes,
+    }),
+    ...(screenshotConfig.savePath && {
+      screenshotSavePath: screenshotConfig.savePath,
+    }),
+  };
+
   const result = generateConfig({
     platform: process.platform,
     mcpToolsPath,
@@ -146,6 +158,7 @@ export async function generateOpenCodeConfig(azureFoundryToken?: string): Promis
     model: modelOverride?.model,
     smallModel: modelOverride?.smallModel,
     connectors: connectors.length > 0 ? connectors : undefined,
+    browser: browserConfig,
   });
 
   process.env.OPENCODE_CONFIG = result.configPath;

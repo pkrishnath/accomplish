@@ -1052,6 +1052,25 @@ export function registerIPCHandlers(): void {
     },
   );
 
+  handle('screenshot:get-config', async (_event: IpcMainInvokeEvent) => {
+    return storage.getScreenshotConfig();
+  });
+
+  handle(
+    'screenshot:set-config',
+    async (_event: IpcMainInvokeEvent, config: { ttlMinutes: number; savePath: string }) => {
+      if (!config || typeof config !== 'object') {
+        throw new Error('Invalid screenshot configuration');
+      }
+      const ttl = Number(config.ttlMinutes);
+      if (!Number.isFinite(ttl) || ttl < 1 || ttl > 1440) {
+        throw new Error('ttlMinutes must be between 1 and 1440 (24 hours)');
+      }
+      const savePath = typeof config.savePath === 'string' ? config.savePath.trim() : '';
+      storage.setScreenshotConfig({ ttlMinutes: ttl, savePath });
+    },
+  );
+
   handle('settings:openai-base-url:get', async (_event: IpcMainInvokeEvent) => {
     return storage.getOpenAiBaseUrl();
   });

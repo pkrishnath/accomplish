@@ -23,7 +23,20 @@ interface AppSettingsRow {
   openai_base_url: string | null;
   theme: string;
   sandbox_config: string;
+  screenshot_config: string;
 }
+
+export interface ScreenshotConfig {
+  /** Auto-delete TTL in minutes. Default: 60 (1 hour). */
+  ttlMinutes: number;
+  /** Custom save path. Empty string = use system temp dir. */
+  savePath: string;
+}
+
+const DEFAULT_SCREENSHOT_CONFIG: ScreenshotConfig = {
+  ttlMinutes: 60,
+  savePath: '',
+};
 
 export interface AppSettings {
   debugMode: boolean;
@@ -192,6 +205,22 @@ export function getSandboxConfig(): SandboxConfig {
 export function setSandboxConfig(config: SandboxConfig): void {
   const db = getDatabase();
   db.prepare('UPDATE app_settings SET sandbox_config = ? WHERE id = 1').run(JSON.stringify(config));
+}
+
+export function getScreenshotConfig(): ScreenshotConfig {
+  const row = getRow();
+  const parsed = safeParseJsonWithFallback<Partial<ScreenshotConfig>>(row.screenshot_config);
+  if (parsed && typeof parsed.ttlMinutes === 'number' && typeof parsed.savePath === 'string') {
+    return { ...DEFAULT_SCREENSHOT_CONFIG, ...parsed };
+  }
+  return { ...DEFAULT_SCREENSHOT_CONFIG };
+}
+
+export function setScreenshotConfig(config: ScreenshotConfig): void {
+  const db = getDatabase();
+  db.prepare('UPDATE app_settings SET screenshot_config = ? WHERE id = 1').run(
+    JSON.stringify(config),
+  );
 }
 
 export function getAppSettings(): AppSettings {

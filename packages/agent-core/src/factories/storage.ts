@@ -47,6 +47,8 @@ import {
   clearAppSettings,
   getSandboxConfig,
   setSandboxConfig,
+  getScreenshotConfig,
+  setScreenshotConfig,
 } from '../storage/repositories/appSettings.js';
 import {
   getProviderSettings,
@@ -138,6 +140,8 @@ export function createStorage(options: StorageOptions = {}): StorageAPI {
     clearAppSettings: () => clearAppSettings(),
     getSandboxConfig: () => getSandboxConfig(),
     setSandboxConfig: (config) => setSandboxConfig(config),
+    getScreenshotConfig: () => getScreenshotConfig(),
+    setScreenshotConfig: (config) => setScreenshotConfig(config),
 
     // Provider Settings
     getProviderSettings: () => getProviderSettings(),
